@@ -1,408 +1,559 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vegas Sidekick</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>דשבורד מחקרי - נתיבות</title>
+    
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Prop Types (Required for Recharts) -->
+    <script src="https://unpkg.com/prop-types/prop-types.min.js"></script>
+
+    <!-- Recharts -->
+    <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
-
-        :root {
-            --vegas-purple: #2d1b4e;
-            --vegas-gold: #d4af37;
-        }
-
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #0f172a;
-            color: #f8fafc;
-            height: 100vh;
-            overflow: hidden;
-            background-image: 
-                radial-gradient(circle at 10% 20%, rgba(88, 28, 135, 0.15) 0%, transparent 40%),
-                radial-gradient(circle at 90% 80%, rgba(30, 58, 138, 0.15) 0%, transparent 40%);
-        }
-
-        .glass-card {
-            background: rgba(30, 41, 59, 0.8);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        /* Swiping Styles */
-        .card-container {
-            position: relative;
-            height: 420px;
-            width: 100%;
-            max-width: 320px;
-            perspective: 1000px;
-        }
-
-        .profile-card {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            transition: transform 0.4s ease, opacity 0.4s ease;
-            cursor: grab;
-            user-select: none;
-        }
-
-        .swiped-right { transform: translate(150%, -20%) rotate(30deg) !important; opacity: 0; }
-        .swiped-left { transform: translate(-150%, -20%) rotate(-30deg) !important; opacity: 0; }
-
-        /* Animations */
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .animate-fade { animation: fadeIn 0.4s ease-out forwards; }
-
-        /* Custom Scrollbar */
-        .chat-history::-webkit-scrollbar { width: 4px; }
-        .chat-history::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.3); border-radius: 10px; }
-
-        .typing-dot {
-            width: 4px; height: 4px; background: #94a3b8; border-radius: 50%;
-            animation: typing 1.4s infinite ease-in-out;
-        }
-        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
-        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
-        @keyframes typing { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f9fafb; }
+        /* Custom scrollbar for tables */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     </style>
 </head>
-<body class="flex flex-col items-center">
+<body>
+    <div id="root"></div>
 
-    <!-- NAVIGATION/HEADER -->
-    <header class="w-full max-w-4xl p-4 flex justify-between items-center z-50">
-        <div class="flex items-center space-x-2 cursor-pointer" id="logoHome">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-purple-600 flex items-center justify-center text-white font-bold shadow-lg">V</div>
-            <h1 class="text-xl font-bold tracking-tighter italic text-amber-400">VegasSidekick</h1>
-        </div>
-        <div id="activeBuddyIndicator" class="hidden flex items-center space-x-2 bg-white/5 px-3 py-1.5 rounded-full border border-white/10">
-            <div class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
-            <span class="text-[10px] uppercase font-bold tracking-widest text-slate-300" id="currentBuddyName">Lexi</span>
-        </div>
-    </header>
+    <script type="text/babel">
+        const { useState, useMemo } = React;
+        const { 
+            BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
+            PieChart, Pie, Cell 
+        } = Recharts;
 
-    <main class="flex-1 w-full max-w-4xl flex flex-col items-center justify-center p-4 overflow-hidden relative">
-        
-        <!-- VIEW 1: HOME/LANDING -->
-        <div id="homeView" class="w-full max-w-md space-y-8 text-center animate-fade">
-            <div>
-                <h2 class="text-4xl font-black text-white leading-tight">Don't Walk the Strip Alone.</h2>
-                <p class="text-slate-400 mt-2 text-sm">Your AI companion for the Vegas Summit. Find support, vent about sessions, or discover the city.</p>
-            </div>
+        // --- Icons (Inline SVGs) ---
+        const Icons = {
+            Building2: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>,
+            DollarSign: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>,
+            TrendingUp: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>,
+            Home: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+            Table: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>,
+            Map: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>,
+            ExternalLink: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>,
+            Calculator: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>,
+            Filter: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>,
+            ImageIcon: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        };
 
-            <div class="grid gap-4">
-                <!-- Primary Action: Customize (The Focus) -->
-                <button id="btnGotoCustomize" class="group relative p-6 glass-card rounded-2xl border-amber-500/30 hover:border-amber-500 transition-all text-left overflow-hidden">
-                    <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold text-amber-400">Design Your Friend</h3>
-                    <p class="text-xs text-slate-400 mt-1">Create a custom companion tailored to your specific summit needs.</p>
-                </button>
+        const IconWrapper = ({ name, className }) => {
+            const IconComponent = Icons[name];
+            return IconComponent ? <span className={className}><IconComponent /></span> : null;
+        };
 
-                <!-- Secondary Action: Tinder Style -->
-                <button id="btnGotoDiscovery" class="group relative p-6 glass-card rounded-2xl border-purple-500/30 hover:border-purple-500 transition-all text-left overflow-hidden">
-                    <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold text-purple-400">Discover Local Personas</h3>
-                    <p class="text-xs text-slate-400 mt-1">Swipe through active AI buddies nearby and find a match.</p>
-                </button>
-            </div>
-        </div>
-
-        <!-- VIEW 2: CUSTOMIZE (FOCUS) -->
-        <div id="customizeView" class="hidden w-full max-w-md space-y-6 animate-fade">
-            <div class="glass-card rounded-3xl p-8 space-y-6 border-white/10">
-                <div class="text-center">
-                    <h2 class="text-2xl font-bold text-white">Create Your Partner</h2>
-                    <p class="text-xs text-slate-400 mt-1">Tell us who you need by your side.</p>
-                </div>
-
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-[10px] uppercase font-bold text-amber-500 tracking-widest mb-1.5">Companion Name</label>
-                        <input id="customName" type="text" placeholder="e.g. Sam" class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-sm focus:border-amber-500 focus:outline-none transition-colors" />
-                    </div>
-
-                    <div>
-                        <label class="block text-[10px] uppercase font-bold text-amber-500 tracking-widest mb-1.5">Their Role at the Summit</label>
-                        <select id="customRole" class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-sm focus:border-amber-500 focus:outline-none transition-colors">
-                            <option value="Networking Mentor">Networking Mentor (Pep talks & Advice)</option>
-                            <option value="The Quiet Listener">The Quiet Listener (Vent your frustration)</option>
-                            <option value="Tech Geek Buddy">Tech Geek Buddy (Talks shop with you)</option>
-                            <option value="Vegas Party Guide">Vegas Party Guide (High energy & Fun)</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-[10px] uppercase font-bold text-amber-500 tracking-widest mb-1.5">Their Personality</label>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button class="personality-btn active p-3 rounded-xl border border-white/10 text-xs bg-white/5 hover:bg-white/10 transition-all" data-val="Sweet">Sweet</button>
-                            <button class="personality-btn p-3 rounded-xl border border-white/10 text-xs bg-white/5 hover:bg-white/10 transition-all" data-val="Sarcastic">Sarcastic</button>
-                            <button class="personality-btn p-3 rounded-xl border border-white/10 text-xs bg-white/5 hover:bg-white/10 transition-all" data-val="Professional">Professional</button>
-                            <button class="personality-btn p-3 rounded-xl border border-white/10 text-xs bg-white/5 hover:bg-white/10 transition-all" data-val="Hyper">Hyper</button>
-                        </div>
-                    </div>
-                </div>
-
-                <button id="btnCreateFriend" class="w-full py-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-2xl shadow-lg shadow-amber-500/20 transition-all active:scale-95">
-                    BRING THEM TO LIFE
-                </button>
-                <button class="w-full text-slate-500 text-xs py-2 btn-back-to-home">Cancel</button>
-            </div>
-        </div>
-
-        <!-- VIEW 3: DISCOVERY (TINDER OPTION) -->
-        <div id="discoveryView" class="hidden flex flex-col items-center w-full max-w-md animate-fade">
-            <div class="card-container" id="cardStack">
-                <!-- Swipable cards injected here -->
-            </div>
-            
-            <div class="flex items-center space-x-6 mt-8">
-                <button id="passBtn" class="w-14 h-14 rounded-full border-2 border-rose-500/30 flex items-center justify-center text-rose-500 hover:bg-rose-500 hover:text-white transition-all transform active:scale-90">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                </button>
-                <button id="matchBtn" class="w-16 h-16 rounded-full border-2 border-emerald-500/30 flex items-center justify-center text-emerald-500 hover:bg-emerald-500 hover:text-white transition-all transform active:scale-90 shadow-xl shadow-emerald-500/10">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-                </button>
-            </div>
-            <button class="mt-8 text-slate-500 text-xs btn-back-to-home uppercase tracking-widest font-bold">Back to Main Menu</button>
-        </div>
-
-        <!-- VIEW 4: MATCH OVERLAY -->
-        <div id="matchScreen" class="hidden fixed inset-0 z-[100] bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center">
-            <div class="space-y-6">
-                <h2 class="text-5xl font-black text-amber-400 italic italic tracking-tighter">IT'S A MATCH!</h2>
-                <div class="flex items-center justify-center -space-x-4">
-                    <div class="w-24 h-24 rounded-full border-4 border-amber-400 bg-slate-800 flex items-center justify-center text-2xl font-bold">YOU</div>
-                    <div id="matchAvatar" class="w-24 h-24 rounded-full border-4 border-amber-400 bg-gradient-to-tr from-purple-600 to-amber-500 flex items-center justify-center text-4xl font-bold shadow-2xl">L</div>
-                </div>
-                <p class="text-slate-300 max-w-xs mx-auto" id="matchSubtext"></p>
-                <button id="btnStartMatchChat" class="bg-amber-500 text-slate-950 px-10 py-4 rounded-full font-bold text-lg hover:bg-amber-400 transition-all shadow-xl shadow-amber-500/20">
-                    SEND A MESSAGE
-                </button>
-            </div>
-        </div>
-
-        <!-- VIEW 5: CHAT MODE -->
-        <div id="chatView" class="hidden flex flex-col w-full h-full max-w-2xl glass-card rounded-3xl overflow-hidden animate-fade">
-            <div id="chatHistory" class="chat-history flex-1 overflow-y-auto p-6 space-y-4">
-                <!-- Messages -->
-            </div>
-
-            <!-- Typing -->
-            <div id="typingIndicator" class="hidden px-8 py-2 flex items-center space-x-2">
-                <div class="flex space-x-1 py-1.5 px-3 bg-slate-800 rounded-full">
-                    <div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>
-                </div>
-            </div>
-
-            <!-- Input -->
-            <div class="p-4 bg-slate-950/40 border-t border-white/5">
-                <div class="flex items-end space-x-2 bg-slate-800/80 rounded-2xl p-2 border border-white/5 focus-within:border-amber-500/50 transition-all">
-                    <textarea id="userInput" placeholder="Say something..." rows="1" class="flex-1 bg-transparent border-none resize-none px-3 py-2 text-sm focus:outline-none max-h-32 text-slate-200"></textarea>
-                    <button id="sendBtn" class="bg-amber-500 text-slate-900 w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 flex-shrink-0 shadow-lg shadow-amber-500/10">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-                    </button>
-                </div>
-                <div class="mt-2 flex justify-between px-2">
-                    <button class="text-[9px] text-slate-500 uppercase font-bold tracking-widest btn-back-to-home">End Session</button>
-                    <label class="flex items-center space-x-1 cursor-pointer">
-                        <input type="checkbox" id="enterToSend" checked class="w-3 h-3 accent-amber-500" />
-                        <span class="text-[9px] text-slate-500 uppercase font-bold tracking-widest">Enter to send</span>
-                    </label>
-                </div>
-            </div>
-        </div>
-
-    </main>
-
-    <script>
-        const apiKey = ""; 
-        const modelName = "gemini-2.5-flash-preview-09-2025";
-
-        // APP STATE
-        let activeCompanion = null;
-        let conversation = [];
-        let isGenerating = false;
-        let currentDiscoveryIndex = 0;
-
-        const profiles = [
-            { name: "Lexi", style: "Local Insider", bio: "Vegas native. I know the speakeasies and the quiet spots. Tired of the Strip?", color: "from-purple-600 to-amber-500", intro: "Hey! Summit overwhelm hitting yet? I know just the place to disappear for an hour. I'm Lexi." },
-            { name: "Jordan", style: "Networking Pro", bio: "Expert at elevator pitches. Let's practice your intro or just complain about the coffee.", color: "from-blue-600 to-emerald-500", intro: "Rough morning at the keynote? I'm Jordan. Let's pretend we're networking while actually just taking a break." },
-            { name: "Sienna", style: "Zen Guru", bio: "If the flashing lights are too much, I'm your calm space. Meditation and quiet talk.", color: "from-rose-500 to-orange-400", intro: "Take a deep breath. The dry Vegas air is better if you just pause for a second. I'm Sienna." }
+        // --- Data ---
+        const tenderData = [
+            {
+                tender_number: "343/2024",
+                compound: "1",
+                neighborhood: "נוה שרון",
+                purpose: "מסחר ומשרדים",
+                winner_name: "לובואני בע\"מ",
+                final_price: 11542152,
+                appraisal_price: 6334562,
+                development_cost: 1461569,
+                bid_count: 17,
+                area_sqm: 1695,
+                units: 0,
+                date: "2024",
+                image: "https://firebasestorage.googleapis.com/v0/b/dashboard-747c7.appspot.com/o/codecal%2Ftnufa%2Funnamed%20(1).png?alt=media&token=a6554918-2256-40d2-a7c4-c6e281345c23"
+            },
+            {
+                tender_number: "215/2024",
+                compound: "2",
+                neighborhood: "מעלות הנחל",
+                purpose: "בנייה רוויה",
+                winner_name: "יורו -ישראל (י.ש )בעמ",
+                final_price: 25660026,
+                appraisal_price: 37155839,
+                development_cost: 23051620,
+                bid_count: 10,
+                area_sqm: 17019,
+                units: 186,
+                date: "2024",
+                image: "https://firebasestorage.googleapis.com/v0/b/dashboard-747c7.appspot.com/o/codecal%2Ftnufa%2Funnamed%20(1).png?alt=media&token=a6554918-2256-40d2-a7c4-c6e281345c24"
+            },
+            {
+                tender_number: "214/2024",
+                compound: "1",
+                neighborhood: "רמות מאיר",
+                purpose: "בנייה רוויה",
+                winner_name: "חי רפאל יזמות ובניה (י.ר) (2011) בע\"מ",
+                final_price: 13083371,
+                appraisal_price: 21300000,
+                development_cost: 6635668,
+                bid_count: 12,
+                area_sqm: 6285,
+                units: 72,
+                date: "2024",
+                image: "https://firebasestorage.googleapis.com/v0/b/dashboard-747c7.appspot.com/o/codecal%2Ftnufa%2Funnamed%20(1).png?alt=media&token=a6554918-2256-40d2-a7c4-c6e281345c25"
+            },
+            {
+                tender_number: "310/2023",
+                compound: "7",
+                neighborhood: "מעלות הנחל",
+                purpose: "מסחר ומשרדים",
+                winner_name: "י.ח. דמרי נדלן בע\"מ",
+                final_price: 7821972,
+                appraisal_price: 12868124,
+                development_cost: 7629022,
+                bid_count: 6,
+                area_sqm: 5703,
+                units: 0,
+                date: "2023",
+                image: "https://firebasestorage.googleapis.com/v0/b/dashboard-747c7.appspot.com/o/codecal%2Ftnufa%2Funnamed%20(1).png?alt=media&token=a6554918-2256-40d2-a7c4-c6e281345c26"
+            },
+            {
+                tender_number: "310/2023",
+                compound: "6",
+                neighborhood: "מעלות הנחל",
+                purpose: "מסחר ומשרדים",
+                winner_name: "דוד שחר בעמ",
+                final_price: 3555888,
+                appraisal_price: 10656887,
+                development_cost: 6714804,
+                bid_count: 2,
+                area_sqm: 4799,
+                units: 0,
+                date: "2023",
+                image: "https://firebasestorage.googleapis.com/v0/b/dashboard-747c7.appspot.com/o/codecal%2Ftnufa%2Funnamed%20(1).png?alt=media&token=a6554918-2256-40d2-a7c4-c6e281345c27"
+            }
         ];
 
-        // DOM ELEMENTS
-        const views = {
-            home: document.getElementById('homeView'),
-            customize: document.getElementById('customizeView'),
-            discovery: document.getElementById('discoveryView'),
-            match: document.getElementById('matchScreen'),
-            chat: document.getElementById('chatView')
-        };
+        const transactionsData = [
+            { address: "תאנה 8", date: "22.1.2026", price: 1200000, sqm: 77, rooms: 3, floor: 2, year: 1995 },
+            { address: "קהילות יעקב 8", date: "20.1.2026", price: 1530000, sqm: 98, rooms: 4, floor: 3, year: 2010 },
+            { address: "מגרשים 211, 214 רמות מאיר", date: "14.1.2026", price: 1420000, sqm: 80, rooms: 3, floor: 1, year: 2028 },
+            { address: "משה חלפון הכהן 1071", date: "14.1.2026", price: 960000, sqm: 63, rooms: 4, floor: 3, year: 1970 },
+            { address: "הכותל 1", date: "14.1.2026", price: 1130000, sqm: 91, rooms: 4, floor: 1, year: 1993 },
+            { address: "רימון 2", date: "12.1.2026", price: 1060000, sqm: 87, rooms: 3, floor: 2, year: 1997 },
+            { address: "אריאל שרון 6", date: "12.1.2026", price: 1410000, sqm: 104, rooms: 4, floor: 1, year: 2020 },
+            { address: "MY נתיבות - השלב החדש", date: "12.1.2026", price: 1290000, sqm: 83, rooms: 3, floor: 2, year: 2022 },
+            { address: "קהילות יעקב 8", date: "11.1.2026", price: 1560000, sqm: 90, rooms: 4, floor: 1, year: 2008 },
+            { address: "UP PARK", date: "11.1.2026", price: 1500000, sqm: 115, rooms: 5, floor: 6, year: 2022 },
+            { address: "היובל 46", date: "7.1.2026", price: 1150000, sqm: 86, rooms: 3, floor: 2, year: 2005 },
+            { address: "חזני 1138", date: "7.1.2026", price: 1000000, sqm: 60, rooms: 3, floor: 3, year: 1970 },
+            { address: "מגרשים 211, 214 רמות מאיר", date: "7.1.2026", price: 2590000, sqm: 149, rooms: 5, floor: 6, year: 2028 },
+            { address: "קבוצת אהרוני במעלות הנחל", date: "7.1.2026", price: 1660000, sqm: 123, rooms: 5, floor: 4, year: 2028 },
+            { address: "כלנית 2", date: "6.1.2026", price: 1450000, sqm: 123, rooms: 4, floor: 0, year: 2011 },
+            { address: "קבוצת אהרוני במעלות הנחל", date: "5.1.2026", price: 1630000, sqm: 123, rooms: 5, floor: 6, year: 2028 },
+            { address: "קבוצת אהרוני, רמות יורם", date: "5.1.2026", price: 1280000, sqm: 79, rooms: 4, floor: 7, year: 2021 },
+            { address: "מסעוד אלפסי 1021", date: "4.1.2026", price: 985000, sqm: 56, rooms: 4, floor: 3, year: 1970 },
+            { address: "יובל 80", date: "4.1.2026", price: 1310000, sqm: 109, rooms: 4, floor: 1, year: 2010 },
+            { address: "אריאל שרון 1", date: "1.1.2026", price: 1300000, sqm: 90, rooms: 3, floor: 5, year: 2021 },
+            { address: "מגרש 718 נתיבות מערב", date: "1.1.2026", price: 1410000, sqm: 103, rooms: 4, floor: 4, year: 2017 },
+            { address: "קבוצת אהרוני במעלות הנחל", date: "30.12.2025", price: 1490000, sqm: 103, rooms: 4, floor: 3, year: 2028 },
+            { address: "My נתיבות רמות יורם", date: "30.12.2025", price: 1540000, sqm: 103, rooms: 4, floor: 3, year: 2028 },
+            { address: "אריאל שרון 4", date: "30.12.2025", price: 2290000, sqm: 125, rooms: 5, floor: 0, year: 2017 }
+        ];
 
-        const dom = {
-            logo: document.getElementById('logoHome'),
-            cardStack: document.getElementById('cardStack'),
-            matchAvatar: document.getElementById('matchAvatar'),
-            matchSubtext: document.getElementById('matchSubtext'),
-            chatHistory: document.getElementById('chatHistory'),
-            userInput: document.getElementById('userInput'),
-            sendBtn: document.getElementById('sendBtn'),
-            indicator: document.getElementById('activeBuddyIndicator'),
-            buddyNameLabel: document.getElementById('currentBuddyName')
-        };
+        // --- Formatters ---
+        const currencyFormatter = (value) => 
+            new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 }).format(value);
 
-        // VIEW NAVIGATION
-        function showView(viewName) {
-            Object.values(views).forEach(v => v.classList.add('hidden'));
-            views[viewName].classList.remove('hidden');
-        }
+        const numberFormatter = (value) => 
+            new Intl.NumberFormat('he-IL').format(value);
 
-        document.getElementById('btnGotoCustomize').onclick = () => showView('customize');
-        document.getElementById('btnGotoDiscovery').onclick = () => { renderCards(); showView('discovery'); };
-        document.querySelectorAll('.btn-back-to-home').forEach(b => b.onclick = () => {
-            activeCompanion = null;
-            dom.indicator.classList.add('hidden');
-            conversation = [];
-            dom.chatHistory.innerHTML = '';
-            showView('home');
-        });
-        dom.logo.onclick = () => location.reload();
+        // --- Component ---
+        const NetivotDashboard = () => {
+            const [filter, setFilter] = useState('all');
 
-        // CUSTOMIZE LOGIC
-        const pBtns = document.querySelectorAll('.personality-btn');
-        let selectedPersonality = "Sweet";
-        pBtns.forEach(btn => btn.onclick = () => {
-            pBtns.forEach(b => b.classList.remove('active', 'border-amber-500', 'bg-amber-500/10'));
-            btn.classList.add('active', 'border-amber-500', 'bg-amber-500/10');
-            selectedPersonality = btn.dataset.val;
-        });
+            // KPIS
+            const totalRevenue = useMemo(() => tenderData.reduce((acc, curr) => acc + curr.final_price, 0), []);
+            const totalUnits = useMemo(() => tenderData.reduce((acc, curr) => acc + curr.units, 0), []);
+            const activeTenders = tenderData.length;
 
-        document.getElementById('btnCreateFriend').onclick = () => {
-            const name = document.getElementById('customName').value || "Buddy";
-            const role = document.getElementById('customRole').value;
-            activeCompanion = { 
-                name, 
-                style: role, 
-                bio: `A ${selectedPersonality.toLowerCase()} ${role} tailored for your summit experience.`,
-                color: "from-amber-500 to-amber-700",
-                intro: `Hey! I'm ${name}, your personal ${role}. I'm here to help you get through this Vegas summit exactly how you want. Ready?`
-            };
-            startChat();
-        };
+            // Residential Data Logic
+            const residentialTenders = useMemo(() => {
+                return tenderData
+                .filter(t => t.purpose === "בנייה רוויה")
+                .map(t => ({
+                    ...t,
+                    landPerUnit: t.final_price / t.units,
+                    devPerUnit: t.development_cost / t.units,
+                    totalCostPerUnit: (t.final_price + t.development_cost) / t.units,
+                    pricePerSqm: t.final_price / t.area_sqm
+                }));
+            }, []);
 
-        // DISCOVERY LOGIC
-        function renderCards() {
-            dom.cardStack.innerHTML = '';
-            [...profiles].reverse().forEach((p, i) => {
-                const card = document.createElement('div');
-                card.className = `profile-card glass-card rounded-3xl overflow-hidden shadow-2xl`;
-                card.style.zIndex = i;
-                card.style.transform = `scale(${1 - (profiles.length - 1 - i) * 0.05}) translateY(${(profiles.length - 1 - i) * -10}px)`;
-                card.innerHTML = `
-                    <div class="h-full w-full flex flex-col relative">
-                        <div class="flex-1 bg-gradient-to-tr ${p.color} flex items-center justify-center relative">
-                            <span class="text-7xl font-black text-white/20 select-none">${p.name[0]}</span>
-                            <div class="absolute bottom-4 left-4 text-left">
-                                <h3 class="text-2xl font-bold text-white">${p.name}</h3>
-                                <p class="text-amber-400 font-bold text-[10px] uppercase tracking-widest">${p.style}</p>
+            // Chart Data Preparation
+            const neighborhoodData = useMemo(() => {
+                const counts = {};
+                tenderData.forEach(d => {
+                    counts[d.neighborhood] = (counts[d.neighborhood] || 0) + 1;
+                });
+                return Object.keys(counts).map(name => ({ name, count: counts[name] }));
+            }, []);
+
+            const priceVsAppraisalData = useMemo(() => {
+                return tenderData
+                .filter(d => d.final_price > 0)
+                .map(d => ({
+                    name: d.winner_name.split(' ')[0],
+                    tender: d.tender_number,
+                    win: d.final_price,
+                    appraisal: d.appraisal_price
+                }));
+            }, []);
+
+            const filteredData = filter === 'all' 
+                ? tenderData 
+                : tenderData.filter(d => d.neighborhood === filter);
+
+            return (
+                <div className="min-h-screen p-6 font-sans text-slate-800">
+                    {/* Header */}
+                    <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h1 className="text-3xl font-bold text-slate-900 flex items-center gap-3">
+                                <IconWrapper name="Building2" className="text-blue-600" />
+                                דשבורד מחקרי - נתיבות
+                            </h1>
+                            <p className="text-slate-500 mt-1">ניתוח עומק למכרזי רמ"י (מגורים ומסחר) ועסקאות נדל"ן (2023-2026)</p>
+                        </div>
+                        <div className="flex gap-2">
+                            <button className="bg-white border border-slate-300 px-4 py-2 rounded-lg shadow-sm text-sm font-medium hover:bg-slate-50">
+                                ייצוא נתונים
+                            </button>
+                            <button className="bg-blue-600 text-white px-4 py-2 rounded-lg shadow-sm text-sm font-medium hover:bg-blue-700">
+                                דוח PDF
+                            </button>
+                        </div>
+                    </header>
+
+                    {/* KPI Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="text-sm font-medium text-slate-500">סה"כ הכנסות ממכרזים</p>
+                                    <h3 className="text-2xl font-bold mt-1 text-slate-900">{currencyFormatter(totalRevenue)}</h3>
+                                </div>
+                                <div className="p-2 bg-green-50 rounded-lg text-green-600">
+                                    <IconWrapper name="DollarSign" />
+                                </div>
                             </div>
                         </div>
-                        <div class="p-6 bg-slate-900/90 text-left">
-                            <p class="text-slate-300 text-sm">${p.bio}</p>
+
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="text-sm font-medium text-slate-500">יח"ד לשיווק (מכרזים)</p>
+                                    <h3 className="text-2xl font-bold mt-1 text-slate-900">{numberFormatter(totalUnits)}</h3>
+                                </div>
+                                <div className="p-2 bg-blue-50 rounded-lg text-blue-600">
+                                    <IconWrapper name="Home" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="text-sm font-medium text-slate-500">מכרזים בבדיקה</p>
+                                    <h3 className="text-2xl font-bold mt-1 text-slate-900">{activeTenders}</h3>
+                                </div>
+                                <div className="p-2 bg-orange-50 rounded-lg text-orange-600">
+                                    <IconWrapper name="Table" />
+                                </div>
+                            </div>
                         </div>
                     </div>
-                `;
-                dom.cardStack.appendChild(card);
-            });
-        }
 
-        function swipe(dir) {
-            const cards = document.querySelectorAll('.profile-card');
-            const top = cards[cards.length - 1];
-            if (!top) return;
-            top.classList.add(dir === 'right' ? 'swiped-right' : 'swiped-left');
-            if (dir === 'right') {
-                setTimeout(() => {
-                    activeCompanion = profiles[currentDiscoveryIndex];
-                    dom.matchAvatar.textContent = activeCompanion.name[0];
-                    dom.matchAvatar.className = `w-24 h-24 rounded-full border-4 border-amber-400 bg-gradient-to-tr ${activeCompanion.color} flex items-center justify-center text-4xl font-bold shadow-2xl`;
-                    dom.matchSubtext.textContent = `${activeCompanion.name} is waiting for you at the lounge.`;
-                    showView('match');
-                }, 400);
-            } else {
-                setTimeout(() => { top.remove(); currentDiscoveryIndex = (currentDiscoveryIndex + 1) % profiles.length; if(document.querySelectorAll('.profile-card').length === 0) renderCards(); }, 400);
-            }
-        }
+                    {/* Residential Deep Dive Section */}
+                    <div className="mb-8">
+                        <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <IconWrapper name="Calculator" className="text-blue-600" />
+                            ניתוח עומק - בנייה רוויה (מכרזים 214-215)
+                        </h2>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            
+                            {/* Residential Chart */}
+                            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                                <h3 className="text-md font-bold text-slate-700 mb-4">עלות קרקע ופיתוח ליחידת דיור (₪)</h3>
+                                <div className="h-64">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <BarChart data={residentialTenders} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                            <XAxis dataKey="tender_number" />
+                                            <YAxis tickFormatter={(val) => `${val/1000}k`} />
+                                            <Tooltip formatter={(value) => currencyFormatter(value)} />
+                                            <Legend />
+                                            <Bar name="מחיר קרקע ליח״ד" dataKey="landPerUnit" stackId="a" fill="#3b82f6" radius={[0, 0, 4, 4]} />
+                                            <Bar name="פיתוח ליח״ד" dataKey="devPerUnit" stackId="a" fill="#93c5fd" radius={[4, 4, 0, 0]} />
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
 
-        document.getElementById('passBtn').onclick = () => swipe('left');
-        document.getElementById('matchBtn').onclick = () => swipe('right');
-        document.getElementById('btnStartMatchChat').onclick = () => startChat();
+                            {/* Residential Cards Detail */}
+                            <div className="grid grid-cols-1 gap-4">
+                                {residentialTenders.map((tender, idx) => (
+                                    <div key={idx} className="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                                        <div>
+                                            <div className="flex justify-between items-start mb-2">
+                                                <span className="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded">מכרז {tender.tender_number}</span>
+                                                <span className="text-xs text-slate-500">{tender.date}</span>
+                                            </div>
+                                            <h4 className="font-bold text-lg text-slate-800">{tender.winner_name}</h4>
+                                            <p className="text-sm text-slate-500 mb-3">{tender.neighborhood} | {tender.units} יח"ד</p>
+                                            
+                                            <div className="grid grid-cols-2 gap-4 mt-4 border-t pt-4">
+                                                <div>
+                                                    <p className="text-xs text-slate-500">עלות קרקע+פיתוח ליח"ד</p>
+                                                    <p className="font-bold text-slate-700">{currencyFormatter(tender.totalCostPerUnit)}</p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-xs text-slate-500">שווי קרקע למ"ר</p>
+                                                    <p className="font-bold text-slate-700">{currencyFormatter(tender.pricePerSqm)}</p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-xs text-slate-500">סה"כ זכייה</p>
+                                                    <p className="font-medium text-slate-600">{currencyFormatter(tender.final_price)}</p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-xs text-slate-500">הוצאות פיתוח כללי</p>
+                                                    <p className="font-medium text-slate-600">{currencyFormatter(tender.development_cost)}</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
 
-        // CHAT LOGIC
-        function startChat() {
-            showView('chat');
-            dom.indicator.classList.remove('hidden');
-            dom.buddyNameLabel.textContent = activeCompanion.name;
-            appendMessage('ai', activeCompanion.intro);
-            conversation.push({ role: 'ai', text: activeCompanion.intro });
-        }
+                    {/* Main Content Grid (Map & Neighborhoods) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                        
+                        {/* Map Section */}
+                        <div className="lg:col-span-2 bg-white p-0 rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
+                            <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-white z-10">
+                                <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                    <IconWrapper name="Map" className="text-slate-500" />
+                                    מפת מכרזים ותכנון (Mashcal)
+                                </h2>
+                                <a href="https://mashcal.duckdns.org/share/213108af2493" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs flex items-center gap-1">
+                                    פתח בחלון מלא <IconWrapper name="ExternalLink" className="w-3 h-3" />
+                                </a>
+                            </div>
+                            <div className="w-full h-96 bg-slate-100 relative">
+                                <iframe 
+                                    src="https://mashcal.duckdns.org/share/213108af2493" 
+                                    className="w-full h-full border-0"
+                                    title="Mashcal Map"
+                                />
+                            </div>
+                        </div>
 
-        function appendMessage(role, text) {
-            const wrap = document.createElement('div');
-            wrap.className = `flex w-full ${role === 'user' ? 'justify-end' : 'justify-start'} animate-fade`;
-            const isAI = role === 'ai';
-            wrap.innerHTML = `
-                <div class="max-w-[85%] ${isAI ? 'bg-slate-800 text-slate-200' : 'bg-amber-500 text-slate-950 font-semibold'} rounded-2xl ${isAI ? 'rounded-tl-none' : 'rounded-br-none'} px-4 py-3 text-sm shadow-lg">
-                    ${text}
+                        {/* Neighborhood Distribution Chart */}
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <h2 className="text-lg font-bold text-slate-800 mb-4">פילוח מכרזים לפי שכונה</h2>
+                            <div className="h-64">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <PieChart>
+                                        <Pie
+                                            data={neighborhoodData}
+                                            cx="50%"
+                                            cy="50%"
+                                            innerRadius={60}
+                                            outerRadius={80}
+                                            paddingAngle={5}
+                                            dataKey="count"
+                                        >
+                                            {neighborhoodData.map((entry, index) => (
+                                                <Cell key={`cell-${index}`} fill={['#3b82f6', '#f97316', '#10b981', '#8b5cf6'][index % 4]} />
+                                            ))}
+                                        </Pie>
+                                        <Tooltip />
+                                        <Legend verticalAlign="bottom" height={36}/>
+                                    </PieChart>
+                                </ResponsiveContainer>
+                            </div>
+                            <div className="space-y-3 mt-4">
+                                {neighborhoodData.map((item, idx) => (
+                                    <div key={idx} className="flex justify-between items-center text-sm border-b border-slate-50 pb-2 last:border-0">
+                                        <span className="text-slate-600">{item.name}</span>
+                                        <span className="font-bold text-slate-800">{item.count} מכרזים</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Analysis Section */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <h2 className="text-lg font-bold text-slate-800 mb-6">רווחיות מכרזים: מחיר זכייה מול שומה</h2>
+                            <div className="h-72">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={priceVsAppraisalData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="name" tick={{fontSize: 12}} />
+                                        <YAxis tickFormatter={(val) => `₪${val/1000000}M`} tick={{fontSize: 12}} />
+                                        <Tooltip formatter={(value) => currencyFormatter(value)} />
+                                        <Legend />
+                                        <Bar name="מחיר שומה" dataKey="appraisal" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                                        <Bar name="מחיר זכייה" dataKey="win" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <h2 className="text-lg font-bold text-slate-800 mb-6">רמת תחרות (כמות הצעות)</h2>
+                            <div className="h-72">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={tenderData.filter(d => d.bid_count > 0)} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                                        <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
+                                        <XAxis type="number" hide />
+                                        <YAxis dataKey="tender_number" type="category" width={80} tick={{fontSize: 12}} />
+                                        <Tooltip />
+                                        <Bar dataKey="bid_count" name="מספר מציעים" fill="#8b5cf6" barSize={20} radius={[0, 4, 4, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Transactions Data (Madlan) */}
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-8">
+                        <div className="p-6 border-b border-slate-100">
+                            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <IconWrapper name="Home" className="text-blue-600" />
+                                עסקאות נדל"ן אחרונות (נתוני מדלן)
+                            </h2>
+                        </div>
+                        <div className="overflow-x-auto max-h-96">
+                            <table className="w-full text-sm text-right">
+                                <thead className="bg-slate-50 text-slate-600 font-medium sticky top-0">
+                                    <tr>
+                                        <th className="p-4">כתובת</th>
+                                        <th className="p-4">תאריך עסקה</th>
+                                        <th className="p-4">מחיר</th>
+                                        <th className="p-4">שטח (מ"ר)</th>
+                                        <th className="p-4">מחיר למ"ר</th>
+                                        <th className="p-4">חדרים</th>
+                                        <th className="p-4">קומה</th>
+                                        <th className="p-4">שנת בנייה</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {transactionsData.map((tx, idx) => {
+                                        const pricePerSqm = Math.round(tx.price / tx.sqm);
+                                        return (
+                                            <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                                                <td className="p-4 font-medium">{tx.address}</td>
+                                                <td className="p-4 text-slate-500">{tx.date}</td>
+                                                <td className="p-4 font-bold text-slate-800">{currencyFormatter(tx.price)}</td>
+                                                <td className="p-4">{tx.sqm}</td>
+                                                <td className="p-4 text-slate-600">₪{numberFormatter(pricePerSqm)}</td>
+                                                <td className="p-4">{tx.rooms}</td>
+                                                <td className="p-4">{tx.floor}</td>
+                                                <td className="p-4">{tx.year}</td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {/* Tenders Detailed Table */}
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+                        <div className="p-6 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
+                            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <IconWrapper name="Table" className="text-slate-500" />
+                                טבלת מכרזים מפורטת
+                            </h2>
+                            <div className="flex items-center gap-2 bg-slate-50 p-1 rounded-lg border border-slate-200">
+                                <IconWrapper name="Filter" className="w-4 h-4 text-slate-400 mr-2" />
+                                <select 
+                                    className="bg-transparent text-sm text-slate-600 focus:outline-none pr-2"
+                                    value={filter}
+                                    onChange={(e) => setFilter(e.target.value)}
+                                >
+                                    <option value="all">כל השכונות</option>
+                                    {neighborhoodData.map(n => <option key={n.name} value={n.name}>{n.name}</option>)}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm text-right">
+                                <thead className="bg-slate-50 text-slate-600 font-medium">
+                                    <tr>
+                                        <th className="p-4">מספר מכרז</th>
+                                        <th className="p-4">שכונה</th>
+                                        <th className="p-4">ייעוד</th>
+                                        <th className="p-4">זוכה</th>
+                                        <th className="p-4">שטח (מ"ר)</th>
+                                        <th className="p-4">יח"ד</th>
+                                        <th className="p-4">מחיר שומה</th>
+                                        <th className="p-4">מחיר זכייה</th>
+                                        <th className="p-4">פער (%)</th>
+                                        <th className="p-4">תמונה</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {filteredData.map((row, idx) => {
+                                        const gap = row.appraisal_price > 0 ? ((row.final_price - row.appraisal_price) / row.appraisal_price * 100).toFixed(1) : 0;
+                                        return (
+                                            <tr key={idx} className="hover:bg-blue-50/50 transition-colors">
+                                                <td className="p-4 font-medium text-blue-600">{row.tender_number}</td>
+                                                <td className="p-4">{row.neighborhood}</td>
+                                                <td className="p-4">
+                                                    <span className={`px-2 py-1 rounded-full text-xs ${row.purpose.includes('מסחר') ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
+                                                        {row.purpose}
+                                                    </span>
+                                                </td>
+                                                <td className="p-4">{row.winner_name}</td>
+                                                <td className="p-4">{numberFormatter(row.area_sqm)}</td>
+                                                <td className="p-4">{row.units > 0 ? row.units : '-'}</td>
+                                                <td className="p-4 text-slate-500">{row.appraisal_price > 0 ? currencyFormatter(row.appraisal_price) : '-'}</td>
+                                                <td className="p-4 font-bold text-slate-900">{row.final_price > 0 ? currencyFormatter(row.final_price) : 'טרם נקבע'}</td>
+                                                <td className="p-4">
+                                                    {row.final_price > 0 && (
+                                                        <span className={`flex items-center gap-1 ${gap > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                            {gap}% {gap > 0 ? <IconWrapper name="TrendingUp" className="w-3 h-3" /> : ''}
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="p-4">
+                                                    <a href={row.image} target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-blue-600">
+                                                        <IconWrapper name="ImageIcon" className="w-5 h-5" />
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
-            `;
-            dom.chatHistory.appendChild(wrap);
-            dom.chatHistory.scrollTop = dom.chatHistory.scrollHeight;
-        }
+            );
+        };
 
-        async function handleSend() {
-            const text = dom.userInput.value.trim();
-            if (!text || isGenerating) return;
-
-            dom.userInput.value = "";
-            appendMessage('user', text);
-            
-            isGenerating = true;
-            document.getElementById('typingIndicator').classList.remove('hidden');
-            
-            const reply = await callGemini(text);
-            
-            conversation.push({ role: 'user', text });
-            conversation.push({ role: 'ai', text: reply });
-
-            document.getElementById('typingIndicator').classList.add('hidden');
-            appendMessage('ai', reply);
-            isGenerating = false;
-        }
-
-        async function callGemini(prompt) {
-            const system = `You are ${activeCompanion.name}, a Vegas Summit companion. Style: ${activeCompanion.style}. Context: ${activeCompanion.bio}. Be casual, use lowercase sometimes, refer to Vegas annoyances (dry heat, expensive water, noise). You are here for the user emotionally.`;
-            try {
-                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: conversation.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })).concat([{ role: 'user', parts: [{ text: prompt }] }]),
-                        systemInstruction: { parts: [{ text: system }] }
-                    })
-                });
-                const data = await res.json();
-                return data.candidates?.[0]?.content?.parts?.[0]?.text || "Vegas Wi-Fi dropped out for a sec. What were you saying?";
-            } catch (e) { return "The casino interference is real. Say that again?"; }
-        }
-
-        dom.sendBtn.onclick = handleSend;
-        dom.userInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && document.getElementById('enterToSend').checked) { e.preventDefault(); handleSend(); } };
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<NetivotDashboard />);
     </script>
 </body>
 </html>
